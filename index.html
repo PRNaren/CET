@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Adiabatic Compression Model</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .particle {
+            position: absolute;
+            background-color: #3b82f6; /* blue-500 */
+            border-radius: 50%;
+            width: 8px;
+            height: 8px;
+        }
+        input:focus {
+            outline: 2px solid #3b82f6;
+            outline-offset: 2px;
+        }
+        .loader {
+            border: 4px solid #f3f3f3; /* Light grey */
+            border-top: 4px solid #3498db; /* Blue */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Advanced Adiabatic Compression Model</h1>
+                <p class="mt-2 text-gray-600">Visualizing the relationship $PV^\gamma = \text{constant}$</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                <!-- Left Side: Simulation -->
+                <div class="w-full h-96 bg-gray-200 rounded-lg relative overflow-hidden border-4 border-gray-300" id="simulation-container">
+                    <div class="absolute bg-gray-500 h-8 w-full" id="piston" style="top: 0;">
+                         <div class="w-4 h-16 bg-gray-600 mx-auto rounded-b-md"></div>
+                    </div>
+                </div>
+
+                <!-- Right Side: Controls and Data -->
+                <div class="space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <button id="compress-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md">Start Compression</button>
+                        <button id="reset-btn" class="w-full bg-gray-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-gray-700 transition duration-300 shadow-md">Reset to Inputs</button>
+                        <button id="explain-btn" class="w-full bg-purple-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-purple-700 transition duration-300 shadow-md disabled:bg-purple-300" disabled>✨ Explain Process</button>
+                    </div>
+                    
+                    <!-- Conditions -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg">
+                        <!-- Initial Conditions -->
+                        <div class="space-y-3">
+                            <h3 class="text-lg font-semibold text-gray-800">Initial Conditions</h3>
+                             <div>
+                                <label for="initial-p" class="block text-sm font-medium text-gray-700">Pressure (atm)</label>
+                                <input type="number" id="initial-p" value="1.0" step="0.1" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="initial-v" class="block text-sm font-medium text-gray-700">Volume (L)</label>
+                                <input type="number" id="initial-v" value="10.0" step="0.1" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="initial-t" class="block text-sm font-medium text-gray-700">Temp (K)</label>
+                                <input type="number" id="initial-t" value="300" step="1" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                             <div>
+                                <label for="gamma-input" class="block text-sm font-medium text-gray-700">Adiabatic Index ($\gamma$)</label>
+                                <input type="number" id="gamma-input" value="1.4" step="0.01" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                        <!-- Final Conditions -->
+                        <div class="space-y-3">
+                            <h3 class="text-lg font-semibold text-gray-800">Set Final Condition</h3>
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center"><input id="final-v-radio" name="final-condition" type="radio" checked class="h-4 w-4"><label for="final-v-radio" class="ml-2 text-sm">Volume</label></div>
+                                <div class="flex items-center"><input id="final-p-radio" name="final-condition" type="radio" class="h-4 w-4"><label for="final-p-radio" class="ml-2 text-sm">Pressure</label></div>
+                                <div class="flex items-center"><input id="final-t-radio" name="final-condition" type="radio" class="h-4 w-4"><label for="final-t-radio" class="ml-2 text-sm">Temp</label></div>
+                            </div>
+                            <div>
+                                <label for="final-value" id="final-value-label" class="block text-sm font-medium text-gray-700">Final Volume (L)</label>
+                                <input type="number" id="final-value" value="2.0" step="0.1" class="mt-1 w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                    
+                     <!-- Data Display -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                        <div class="bg-blue-50 p-4 rounded-lg shadow"><p class="text-sm text-blue-500 font-medium">Pressure (P)</p><p id="pressure-val" class="text-2xl font-bold text-blue-800">1.00 atm</p></div>
+                        <div class="bg-green-50 p-4 rounded-lg shadow"><p class="text-sm text-green-500 font-medium">Volume (V)</p><p id="volume-val" class="text-2xl font-bold text-green-800">10.0 L</p></div>
+                        <div class="bg-red-50 p-4 rounded-lg shadow"><p class="text-sm text-red-500 font-medium">Temperature (T)</p><p id="temp-val" class="text-2xl font-bold text-red-800">300 K</p></div>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div><h3 class="text-xl font-semibold mb-2 text-center">P-V Diagram</h3><div class="bg-gray-50 p-2 rounded-lg border h-64"><canvas id="pv-chart"></canvas></div></div>
+                        <div><h3 class="text-xl font-semibold mb-2 text-center">P-T Diagram</h3><div class="bg-gray-50 p-2 rounded-lg border h-64"><canvas id="pt-chart"></canvas></div></div>
+                    </div>
+                </div>
+            </div>
+            <!-- Gemini Explanation Section -->
+            <div id="explanation-section" class="mt-8 pt-6 border-t border-gray-200 hidden">
+                 <h2 class="text-2xl font-bold text-gray-900 mb-4 text-center">✨ Gemini's Explanation</h2>
+                 <div id="explanation-output" class="bg-purple-50 p-6 rounded-lg shadow-inner min-h-[100px] text-gray-700 whitespace-pre-wrap">
+                     <!-- Loading spinner or text will go here -->
+                 </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // DOM Elements
+        const simulationContainer = document.getElementById('simulation-container');
+        const piston = document.getElementById('piston');
+        const compressBtn = document.getElementById('compress-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const explainBtn = document.getElementById('explain-btn');
+        const pressureVal = document.getElementById('pressure-val');
+        const volumeVal = document.getElementById('volume-val');
+        const tempVal = document.getElementById('temp-val');
+        const explanationSection = document.getElementById('explanation-section');
+        const explanationOutput = document.getElementById('explanation-output');
+        
+        // Input Elements
+        const initialP_input = document.getElementById('initial-p');
+        const initialV_input = document.getElementById('initial-v');
+        const initialT_input = document.getElementById('initial-t');
+        const gammaInput = document.getElementById('gamma-input');
+        const finalValueInput = document.getElementById('final-value');
+        const finalValueLabel = document.getElementById('final-value-label');
+        const finalV_radio = document.getElementById('final-v-radio');
+        const finalP_radio = document.getElementById('final-p-radio');
+        const finalT_radio = document.getElementById('final-t-radio');
+
+        const pvChartCanvas = document.getElementById('pv-chart');
+        const ptChartCanvas = document.getElementById('pt-chart');
+
+        // Simulation Parameters
+        const NUM_PARTICLES = 50;
+        let particles = [];
+        let animationFrameId;
+        let isCompressing = false;
+        let currentState = {};
+        let initialState = {};
+        let finalState = {};
+        
+        let pvChart, ptChart;
+        let pvChartData = { datasets: [{ data: [], borderColor: '#3b82f6', borderWidth: 2, fill: false, tension: 0.1, pointRadius: 1 }] };
+        let ptChartData = { datasets: [{ data: [], borderColor: '#ef4444', borderWidth: 2, fill: false, tension: 0.1, pointRadius: 1 }] };
+
+        function init() {
+            createParticles();
+            initCharts();
+            resetState();
+            setupEventListeners();
+        }
+
+        function initCharts() {
+            if (pvChart) pvChart.destroy();
+            pvChart = new Chart(pvChartCanvas.getContext('2d'), { type: 'line', data: pvChartData, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', title: { display: true, text: 'Volume (L)' }, reverse: true }, y: { type: 'linear', title: { display: true, text: 'Pressure (atm)' }, beginAtZero: true }}, plugins: { legend: { display: false }}}});
+            
+            if (ptChart) ptChart.destroy();
+            ptChart = new Chart(ptChartCanvas.getContext('2d'), { type: 'line', data: ptChartData, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', title: { display: true, text: 'Temperature (K)' }}, y: { type: 'linear', title: { display: true, text: 'Pressure (atm)' }, beginAtZero: true }}, plugins: { legend: { display: false }}}});
+        }
+
+        function createParticles() {
+            while (simulationContainer.children.length > 1) { simulationContainer.removeChild(simulationContainer.lastChild); }
+            particles = [];
+            for (let i = 0; i < NUM_PARTICLES; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                simulationContainer.appendChild(p);
+                particles.push({ el: p, x: 0, y: 0, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2 });
+            }
+        }
+        
+        function resetState() {
+            isCompressing = false;
+            compressBtn.disabled = false;
+            explainBtn.disabled = true;
+            compressBtn.innerText = "Start Compression";
+            cancelAnimationFrame(animationFrameId);
+
+            initialState = {
+                p: parseFloat(initialP_input.value),
+                v: parseFloat(initialV_input.value),
+                t: parseFloat(initialT_input.value)
+            };
+            currentState = { ...initialState };
+            finalState = {};
+            
+            updateDisplay();
+            piston.style.transition = 'none';
+            piston.style.top = '0px';
+            
+            pvChartData.datasets[0].data = [{ x: initialState.v, y: initialState.p }];
+            ptChartData.datasets[0].data = [{ x: initialState.t, y: initialState.p }];
+            pvChart.options.scales.x.min = 0;
+            pvChart.options.scales.x.max = initialState.v * 1.1;
+            pvChart.update();
+            ptChart.update();
+            
+            explanationSection.classList.add('hidden');
+            explanationOutput.innerHTML = '';
+
+            createParticles();
+            animateParticles();
+        }
+
+        function updateDisplay() {
+            pressureVal.textContent = `${currentState.p.toFixed(2)} atm`;
+            volumeVal.textContent = `${currentState.v.toFixed(2)} L`;
+            tempVal.textContent = `${currentState.t.toFixed(0)} K`;
+        }
+        
+        function startCompression() {
+            if (isCompressing) return;
+            resetState();
+            isCompressing = true;
+            compressBtn.disabled = true;
+            compressBtn.innerText = "Compressing...";
+
+            const gamma = parseFloat(gammaInput.value) || 1.4;
+            const k = initialState.p * Math.pow(initialState.v, gamma);
+            const finalValue = parseFloat(finalValueInput.value);
+
+            // Calculate the final state based on user's choice
+            if (finalV_radio.checked) {
+                finalState.v = finalValue;
+                finalState.p = k / Math.pow(finalState.v, gamma);
+                finalState.t = initialState.t * Math.pow(initialState.v / finalState.v, gamma - 1);
+            } else if (finalP_radio.checked) {
+                finalState.p = finalValue;
+                finalState.v = Math.pow(k / finalState.p, 1 / gamma);
+                finalState.t = initialState.t * Math.pow(initialState.p / finalState.p, (1 - gamma) / gamma);
+            } else { // finalT_radio
+                finalState.t = finalValue;
+                finalState.v = initialState.v * Math.pow(initialState.t / finalState.t, 1 / (gamma - 1));
+                finalState.p = k / Math.pow(finalState.v, gamma);
+            }
+            
+            const duration = 5000;
+            const startTime = performance.now();
+            piston.style.transition = `top ${duration}ms linear`;
+
+            function compressionStep(currentTime) {
+                const elapsedTime = currentTime - startTime;
+                const progress = Math.min(elapsedTime / duration, 1);
+
+                currentState.v = initialState.v - (initialState.v - finalState.v) * progress;
+                currentState.p = k / Math.pow(currentState.v, gamma);
+                currentState.t = initialState.t * Math.pow(initialState.v / currentState.v, gamma - 1);
+                
+                updateDisplay();
+                
+                pvChartData.datasets[0].data.push({ x: currentState.v, y: currentState.p });
+                ptChartData.datasets[0].data.push({ x: currentState.t, y: currentState.p });
+                pvChart.update('none');
+                ptChart.update('none');
+
+                const pistonTop = (simulationContainer.clientHeight - piston.clientHeight) * (1 - (currentState.v / initialState.v));
+                piston.style.top = `${pistonTop}px`;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(compressionStep);
+                } else {
+                    isCompressing = false;
+                    compressBtn.innerText = "Compression Done";
+                    explainBtn.disabled = false;
+                }
+            }
+            requestAnimationFrame(compressionStep);
+        }
+
+        async function getExplanation() {
+            explainBtn.disabled = true;
+            explanationSection.classList.remove('hidden');
+            explanationOutput.innerHTML = '<div class="loader"></div>';
+
+            const gamma = parseFloat(gammaInput.value);
+            const prompt = `
+Based on an adiabatic compression simulation with the following data:
+
+Initial State:
+- Pressure: ${initialState.p.toFixed(2)} atm
+- Volume: ${initialState.v.toFixed(2)} L
+- Temperature: ${initialState.t.toFixed(0)} K
+
+Final State:
+- Pressure: ${finalState.p.toFixed(2)} atm
+- Volume: ${finalState.v.toFixed(2)} L
+- Temperature: ${finalState.t.toFixed(0)} K
+
+Adiabatic Index (γ): ${gamma}
+
+1. In simple, easy-to-understand terms, explain what is happening to the gas during this specific compression.
+2. Provide a specific, real-world example where a gas might undergo this type of compression. Be creative and relate it to the given data if possible.
+            `;
+
+            try {
+                let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                const payload = { contents: chatHistory };
+                const apiKey = ""; 
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API request failed with status ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0 && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts.length > 0) {
+                    const text = result.candidates[0].content.parts[0].text;
+                    explanationOutput.innerText = text;
+                } else {
+                    explanationOutput.innerText = 'Sorry, I could not get an explanation. The response from the AI was empty.';
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                explanationOutput.innerText = `An error occurred while fetching the explanation: ${error.message}. Please check the console for details.`;
+            } finally {
+                explainBtn.disabled = false;
+            }
+        }
+
+        function animateParticles() {
+            const container = simulationContainer;
+            const speedMultiplier = Math.sqrt(currentState.t / initialState.t);
+            const pistonTop = piston.offsetTop;
+
+            particles.forEach(p => {
+                p.x += p.vx * speedMultiplier;
+                p.y += p.vy * speedMultiplier;
+
+                if (p.x <= 0 || p.x >= container.clientWidth - 8) { p.vx *= -1; p.x = Math.max(0, Math.min(p.x, container.clientWidth - 8)); }
+                if (p.y <= pistonTop + piston.clientHeight) { p.vy *= -1; p.y = pistonTop + piston.clientHeight; }
+                if (p.y >= container.clientHeight - 8) { p.vy *= -1; p.y = container.clientHeight - 8; }
+                
+                p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+            });
+
+            animationFrameId = requestAnimationFrame(animateParticles);
+        }
+
+        function setupEventListeners() {
+            compressBtn.addEventListener('click', startCompression);
+            resetBtn.addEventListener('click', resetState);
+            explainBtn.addEventListener('click', getExplanation);
+            
+            finalV_radio.addEventListener('change', () => finalValueLabel.textContent = 'Final Volume (L)');
+            finalP_radio.addEventListener('change', () => finalValueLabel.textContent = 'Final Pressure (atm)');
+            finalT_radio.addEventListener('change', () => finalValueLabel.textContent = 'Final Temperature (K)');
+
+            window.addEventListener('resize', initCharts);
+        }
+
+        init();
+    </script>
+</body>
+</html>
